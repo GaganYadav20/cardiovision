@@ -1,0 +1,325 @@
+@import "tailwindcss";
+@source "../components";
+
+@theme {
+  /* Primary brand */
+  --color-primary: #3ecf8e;
+  --color-primary-deep: #24b47e;
+  --color-primary-soft: #4ade80;
+  --color-primary-pressed: #1fa870;
+  --color-primary-300: #6ee7b7;
+  --color-primary-400: #34d399;
+  --color-primary-500: #10b981;
+  --color-on-primary: #171717;
+
+  /* Brand palette */
+  --color-brand-navy: #0d1627;
+  --color-brand-purple: #7c3aed;
+  --color-brand-purple-300: #c4b5fd;
+  --color-brand-pink: #ec4899;
+  --color-brand-teal: #14b8a6;
+  --color-brand-green: #22c55e;
+
+  /* On-dark text variants */
+  --color-on-dark: #ffffff;
+  --color-on-dark-muted: rgba(255, 255, 255, 0.6);
+
+  /* Text aliases */
+  --color-slate: #64748b;
+  --color-charcoal: #374151;
+
+  /* Link */
+  --color-link-blue: #60a5fa;
+  --color-link-blue-pressed: #93c5fd;
+
+  /* Surface layers (dark-mode UI) */
+  --color-surface: var(--theme-surface);
+  --color-surface-soft: var(--theme-surface-soft);
+  --color-surface-0: var(--theme-surface-0);
+  --color-surface-1: var(--theme-surface-1);
+  --color-surface-2: var(--theme-surface-2);
+  --color-surface-3: var(--theme-surface-3);
+
+  /* Canvas (light-mode UI) */
+  --color-canvas: var(--theme-canvas);
+  --color-canvas-soft: var(--theme-canvas-soft);
+  --color-canvas-night: #1c1c1c;
+  --color-canvas-night-soft: #202020;
+  
+  /* Borders */
+  --color-hairline: var(--theme-hairline);
+  --color-hairline-strong: var(--theme-hairline-strong);
+  --color-hairline-cool: #ededed;
+  --color-hairline-cool-2: #efefef;
+  --color-hairline-cool-3: #d4d4d4;
+
+  /* Text (light-mode) */
+  --color-ink: var(--theme-ink);
+  --color-ink-secondary: var(--theme-ink-secondary);
+  --color-ink-mute: var(--theme-ink-mute);
+  --color-ink-mute-2: var(--theme-ink-mute-2);
+  --color-ink-faint: var(--theme-ink-faint);
+
+  /* Card tint backgrounds */
+  --color-card-tint-peach: #fff1ee;
+  --color-card-tint-mint: #ecfdf5;
+  --color-card-tint-lavender: #f5f3ff;
+  --color-card-tint-sky: #eff6ff;
+  --color-card-tint-rose: #fff1f2;
+  --color-card-tint-cream: #fefce8;
+  --color-card-tint-gray: #f3f4f6;
+  --color-card-tint-yellow: #fefce8;
+  
+  /* Radii */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* Typography */
+  --font-sans: "Notion Sans", Inter, system-ui, -apple-system, BlinkMacSystemFont,
+    "Segoe UI", Helvetica, Arial, sans-serif;
+}
+
+:root {
+  /* Light-mode canvas */
+  --theme-canvas: #ffffff;
+  --theme-canvas-soft: #fafafa;
+  --theme-hairline: #dfdfdf;
+  --theme-hairline-strong: #c7c7c7;
+  
+  --theme-ink: #171717;
+  --theme-ink-secondary: #212121;
+  --theme-ink-mute: #707070;
+  --theme-ink-mute-2: #9a9a9a;
+  --theme-ink-faint: #b2b2b2;
+
+  /* Light-mode surface layers */
+  --theme-surface: #f8fafc;
+  --theme-surface-soft: #f1f5f9;
+  --theme-surface-0: #ffffff;
+  --theme-surface-1: #f8fafc;
+  --theme-surface-2: #f1f5f9;
+  --theme-surface-3: #e2e8f0;
+
+  --theme-glass-bg: rgba(0, 0, 0, 0.02);
+  --theme-glass-border: rgba(0, 0, 0, 0.08);
+  --theme-glass-border-hover: rgba(0, 0, 0, 0.14);
+}
+
+.dark {
+  --theme-canvas: #1c1c1c;
+  --theme-canvas-soft: #202020;
+  --theme-hairline: #333333;
+  --theme-hairline-strong: #444444;
+  
+  --theme-ink: #ffffff;
+  --theme-ink-secondary: #e5e5e5;
+  --theme-ink-mute: #a3a3a3;
+  --theme-ink-mute-2: #737373;
+  --theme-ink-faint: #525252;
+
+  /* Dark-mode surface layers */
+  --theme-surface: #111827;
+  --theme-surface-soft: #1f2937;
+  --theme-surface-0: #0f1117;
+  --theme-surface-1: #111827;
+  --theme-surface-2: #1a2235;
+  --theme-surface-3: #1f2937;
+
+  --theme-glass-bg: rgba(255, 255, 255, 0.04);
+  --theme-glass-border: rgba(255, 255, 255, 0.08);
+  --theme-glass-border-hover: rgba(255, 255, 255, 0.14);
+}
+
+/* ── Base ─────────────────────────────────────── */
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--theme-surface-0, #0f1117);
+  color: var(--theme-ink);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+/* ── Glassmorphism helpers ────────────────────── */
+.glass {
+  background: var(--theme-glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--theme-glass-border);
+}
+
+.glass-card {
+  background: var(--theme-glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--theme-glass-border);
+  border-radius: 16px;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.glass-card:hover {
+  border-color: var(--theme-glass-border-hover);
+}
+
+/* ── Gradient helpers (removed) ─────────────────────────── */
+
+
+/* ── Hero band (landing page) ─────────────────── */
+.hero-band-dark {
+  background: var(--color-brand-navy);
+  color: var(--color-on-dark);
+}
+
+.hero-band-dark .hero-subtitle       { color: var(--color-on-dark-muted); }
+.hero-band-dark .hero-button-primary  { background: var(--color-primary); color: var(--color-on-primary); }
+.hero-band-dark .hero-button-secondary{ border: 1px solid var(--color-on-dark-muted); color: var(--color-on-dark); }
+.hero-band-dark .hero-button-secondary:hover { border-color: var(--color-on-dark); }
+
+/* ── Workspace mockup (landing page) ─────────── */
+.workspace-mockup-card {
+  background: var(--color-canvas);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  box-shadow: rgba(15, 15, 15, 0.2) 0px 24px 48px -8px;
+  overflow: hidden;
+}
+
+.workspace-mockup-card .mockup-header {
+  background: var(--color-surface);
+  padding: 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.workspace-mockup-card .mockup-pill {
+  height: 12px;
+  width: 72px;
+  border-radius: 9999px;
+  background: var(--color-hairline);
+}
+
+.workspace-mockup-card .mockup-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem;
+  padding: 1.5rem;
+  background: var(--color-canvas);
+}
+
+.workspace-mockup-card .mockup-panel {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  padding: 1.125rem;
+  min-height: 180px;
+}
+
+.workspace-mockup-card .mockup-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: var(--color-card-tint-sky);
+  color: var(--color-ink);
+  border-radius: 9999px;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.workspace-mockup-card .mockup-line {
+  height: 10px;
+  border-radius: 9999px;
+  background: var(--color-card-tint-gray);
+  margin-top: 0.625rem;
+}
+
+/* ── Card variants ────────────────────────────── */
+.card-base,
+.card-feature,
+.pricing-card,
+.card-startup-perk,
+.card-template,
+.card-agent-tile,
+.testimonial-card,
+.faq-accordion-item,
+.stat-row,
+.footer-region {
+  background: var(--color-canvas);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+}
+
+.card-feature           { padding: 2rem; }
+
+/* ── Button base shapes ───────────────────────── */
+.button-primary,
+.button-dark,
+.button-secondary,
+.button-on-dark,
+.button-secondary-on-dark,
+.button-ghost,
+.button-link {
+  border-radius: var(--radius-md);
+}
+
+.button-primary          { background: var(--color-primary); color: var(--color-on-primary); }
+.button-secondary        { background: transparent; color: var(--color-ink); border: 1px solid var(--color-hairline-strong); }
+.button-secondary-on-dark{ background: transparent; color: var(--color-on-dark); border: 1px solid var(--color-on-dark-muted); }
+.button-on-dark          { background: var(--color-on-dark); color: var(--color-ink); }
+.button-link             { background: transparent; color: var(--color-link-blue); }
+
+/* ── Misc decorative ──────────────────────────── */
+.hero-dot  { border-radius: 9999px; position: absolute; }
+.hero-wire { position: absolute; width: 1px; background: rgba(255, 255, 255, 0.16); }
+
+/* ── Responsive ───────────────────────────────── */
+@media (max-width: 768px) {
+  .workspace-mockup-card .mockup-grid { grid-template-columns: 1fr; }
+}
+
+/* ── Hide number input spinners ───────────────── */
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type=number] {
+  -moz-appearance: textfield;
+}
+
+/* ── Risk badge utilities ─────────────────────── */
+.badge-low {
+  background: rgba(34, 197, 94, 0.15);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.3);
+}
+
+.badge-moderate {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.3);
+}
+
+.badge-high {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+}
+
+.badge-critical {
+  background: rgba(220, 38, 38, 0.2);
+  color: #ef4444;
+  border: 1px solid rgba(220, 38, 38, 0.4);
+  font-weight: 700;
+}

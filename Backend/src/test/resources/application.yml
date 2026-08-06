@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: cardiovision-api-test
+  datasource:
+    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: none
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+        format_sql: false
+  flyway:
+    enabled: false
+
+ai:
+  service:
+    url: http://localhost:8000
+
+file:
+  upload-dir: ./test_uploads
+  encryption-key: cardiovision-file-encryption-key-2024
+
+logging:
+  level:
+    root: INFO
+    com.cardiovision: DEBUG

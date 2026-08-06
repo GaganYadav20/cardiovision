@@ -1,0 +1,88 @@
+# ============================================
+# CardioVision Analytics - Application Configuration
+# ============================================
+
+spring:
+  config:
+    import: optional:file:.env[.properties],optional:file:../.env[.properties]
+  application:
+    name: cardiovision-api
+
+  # ── Database ──
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:cardiovision}
+    username: ${POSTGRES_USER:postgres}
+    # No default on purpose - the app must fail fast if the DB password is missing.
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+      idle-timeout: 300000
+      connection-timeout: 20000
+
+  # ── JPA ──
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+  # ── Flyway ──
+  flyway:
+    enabled: false
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  # ── File Upload ──
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+# ── AI Service ──
+ai:
+  service:
+    url: ${AI_SERVICE_URL:http://localhost:8000}
+
+# ── File Storage ──
+file:
+  upload-dir: ${UPLOAD_DIR:./uploads}
+
+# ── Server ──
+server:
+  port: ${BACKEND_PORT:8080}
+  error:
+    include-message: never
+    include-binding-errors: never
+
+# ── Actuator ──
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+
+# ── OpenAPI ──
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+
+# ── Logging ──
+logging:
+  level:
+    root: INFO
+    com.cardiovision: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
