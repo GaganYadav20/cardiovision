@@ -92,9 +92,9 @@
   
   --theme-ink: #171717;
   --theme-ink-secondary: #212121;
-  --theme-ink-mute: #707070;
-  --theme-ink-mute-2: #9a9a9a;
-  --theme-ink-faint: #b2b2b2;
+  --theme-ink-mute: #191818;
+  --theme-ink-mute-2: #252525;
+  --theme-ink-faint: #1d1c1c;
 
   /* Light-mode surface layers */
   --theme-surface: #f8fafc;

@@ -21,7 +21,7 @@ public class ChatController {
     private String aiServiceUrl;
 
     @PostMapping
-    public ResponseEntity<?> chat(@RequestBody Map<String, String> payload) {
+    public ResponseEntity<?> chat(@RequestBody Map<String, String> payload, jakarta.servlet.http.HttpServletRequest httpRequest) {
         String message = payload.get("message");
         if (message == null || message.trim().isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("error", "Message is required"));
@@ -32,6 +32,10 @@ public class ChatController {
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
+            String authHeader = httpRequest.getHeader("Authorization");
+            if (authHeader != null) {
+                headers.set("Authorization", authHeader);
+            }
 
             Map<String, Object> requestBody = Map.of(
                 "message", message
@@ -47,7 +51,7 @@ public class ChatController {
     }
 
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public Flux<String> streamChat(@RequestBody Map<String, String> payload) {
+    public Flux<String> streamChat(@RequestBody Map<String, String> payload, jakarta.servlet.http.HttpServletRequest httpRequest) {
         String message = payload.get("message");
         if (message == null || message.trim().isEmpty()) {
             return Flux.just("data: {\"error\": \"Message is required\"}\n\n");
@@ -57,8 +61,11 @@ public class ChatController {
             "message", message
         );
 
-        return WebClient.create(aiServiceUrl).post()
-                .uri("/ai/rag/chat/stream")
+        String authHeader = httpRequest.getHeader("Authorization");
+        
+        return WebClient.builder().build().post()
+                .uri(aiServiceUrl + "/ai/rag/chat/stream")
+                .header(HttpHeaders.AUTHORIZATION, authHeader != null ? authHeader : "")
                 .contentType(MediaType.APPLICATION_JSON)
                 .bodyValue(requestBody)
                 .retrieve()
@@ -66,11 +73,16 @@ public class ChatController {
     }
 
     @DeleteMapping("/clear")
-    public ResponseEntity<?> clearChat() {
+    public ResponseEntity<?> clearChat(jakarta.servlet.http.HttpServletRequest httpRequest) {
         try {
             String aiUrl = aiServiceUrl + "/ai/rag/chat/clear";
+            HttpHeaders headers = new HttpHeaders();
+            String authHeader = httpRequest.getHeader("Authorization");
+            if (authHeader != null) {
+                headers.set("Authorization", authHeader);
+            }
             restTemplate.exchange(aiUrl, org.springframework.http.HttpMethod.DELETE,
-                    new HttpEntity<>(new HttpHeaders()), Map.class);
+                    new HttpEntity<>(headers), Map.class);
             return ResponseEntity.ok(Map.of("message", "Chat history cleared"));
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));

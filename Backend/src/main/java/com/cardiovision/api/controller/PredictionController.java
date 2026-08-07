@@ -65,12 +65,10 @@ public class PredictionController {
      * @return The newly generated Prediction entity.
      */
     @PostMapping("/predict")
-    public ResponseEntity<?> predict(@RequestBody Map<String, Object> payload) {
+    public ResponseEntity<?> predict(@RequestBody Map<String, Object> payload, 
+                                     @org.springframework.security.core.annotation.AuthenticationPrincipal com.cardiovision.api.entity.User user) {
         try {
-            Map<String, Object> features = (Map<String, Object>) payload.get("features");
-            String modelName = payload.getOrDefault("model_name", "random_forest").toString();
-
-            Prediction prediction = predictionService.runAndSavePrediction(features, modelName);
+            Prediction prediction = predictionService.runAndSavePrediction(payload, user);
             return ResponseEntity.ok(Map.of("data", prediction));
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));

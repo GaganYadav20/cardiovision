@@ -48,21 +48,27 @@ public class PredictionService {
         this.restTemplate = new RestTemplate(factory);
     }
 
-    public Prediction runAndSavePrediction(Map<String, Object> features, String modelName) {
+    public Prediction runAndSavePrediction(Map<String, Object> payload, com.cardiovision.api.entity.User user) {
         try {
             String aiUrl = aiServiceUrl + "/ai/predict";
             
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
             
-            HttpEntity<Map<String, Object>> request = new HttpEntity<>(features, headers);
+            HttpEntity<Map<String, Object>> request = new HttpEntity<>(payload, headers);
             ResponseEntity<Map> response = restTemplate.postForEntity(aiUrl, request, Map.class);
             
             if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
                 Map<String, Object> resBody = response.getBody();
                 
                 Prediction prediction = new Prediction();
-                prediction.setModelUsed(modelName);
+                
+                if (resBody.containsKey("models_used")) {
+                    List<String> models = (List<String>) resBody.get("models_used");
+                    prediction.setModelUsed(String.join(", ", models));
+                } else {
+                    prediction.setModelUsed("Fused Predictor");
+                }
                 
                 Object riskScoreObj = resBody.get("fused_risk_score");
                 if (riskScoreObj instanceof Number) {
@@ -73,18 +79,29 @@ public class PredictionService {
                     prediction.setRiskCategory(resBody.get("fused_risk_category").toString());
                 }
                 
-                // The fused predictor does not return confidence/heart-age/recommendations.
+                if (resBody.containsKey("chronological_age") && resBody.get("chronological_age") != null) {
+                    Object ageObj = resBody.get("chronological_age");
+                    if (ageObj instanceof Number) {
+                        prediction.setHeartAge(new BigDecimal(ageObj.toString()));
+                    } else {
+                        prediction.setHeartAge(new BigDecimal(ageObj.toString()));
+                    }
+                }
+                
+                // The fused predictor does not return confidence/recommendations.
                 prediction.setActions("[]");
+                prediction.setUser(user);
                 Prediction savedPrediction = predictionRepository.save(prediction);
                 
                 // Fetch the dashboard record, or create if not exists
-                Dashboard dashboard = dashboardRepository.findFirstByOrderByIdAsc()
+                Dashboard dashboard = dashboardRepository.findByUser(user)
                         .orElseGet(() -> {
                             Dashboard d = new Dashboard();
                             d.setPlan("FREE");
                             d.setReportCount(0);
                             d.setPredictionCount(0);
-                            return d;
+                            d.setUser(user);
+                            return dashboardRepository.save(d);
                         });
                 
                 // Update counts and arrays

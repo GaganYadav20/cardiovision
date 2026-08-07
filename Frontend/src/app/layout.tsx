@@ -21,6 +21,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { QueryProvider } from "@/providers/QueryProvider";
 import { ThemeProvider } from "@/providers/ThemeProvider";
+import AuthProvider from "@/components/AuthProvider";
 
 // Load Inter from Google Fonts and expose it as a CSS variable "--font-inter"
 // so we can reference it in globals.css
@@ -51,10 +52,13 @@ export default function RootLayout({
       >
         {/* ThemeProvider: reads/saves the theme preference (light/dark) */}
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
-          {/* QueryProvider: sets up the React Query cache for data fetching */}
-          <QueryProvider>
-            {children}
-          </QueryProvider>
+          {/* AuthProvider: manages global authentication state */}
+          <AuthProvider>
+            {/* QueryProvider: sets up the React Query cache for data fetching */}
+            <QueryProvider>
+              {children}
+            </QueryProvider>
+          </AuthProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -44,8 +44,8 @@ public class DashboardController {
     }
 
     @GetMapping("/summary")
-    public ResponseEntity<?> getSummary() {
-        Dashboard dashboard = dashboardRepository.findFirstByOrderByIdAsc()
+    public ResponseEntity<?> getSummary(@org.springframework.security.core.annotation.AuthenticationPrincipal com.cardiovision.api.entity.User user) {
+        Dashboard dashboard = dashboardRepository.findByUser(user)
                 .orElse(new Dashboard());
 
         String latestSeverity = "N/A";
@@ -68,8 +68,8 @@ public class DashboardController {
     }
 
     @GetMapping("/heart-age-history")
-    public ResponseEntity<?> getHeartAgeHistory() {
-        Dashboard dashboard = dashboardRepository.findFirstByOrderByIdAsc()
+    public ResponseEntity<?> getHeartAgeHistory(@org.springframework.security.core.annotation.AuthenticationPrincipal com.cardiovision.api.entity.User user) {
+        Dashboard dashboard = dashboardRepository.findByUser(user)
                 .orElse(new Dashboard());
 
         List<Map<String, Object>> chartData = new ArrayList<>();
@@ -86,12 +86,27 @@ public class DashboardController {
 
     @GetMapping("/charts")
     public ResponseEntity<?> getDashboardCharts() {
+        List<Object[]> riskCounts = predictionRepository.getRiskDistribution();
+        
+        // Use LinkedHashMap to preserve the order for the frontend pie chart colors
+        Map<String, Long> distribution = new java.util.LinkedHashMap<>();
+        distribution.put("LOW", 0L);
+        distribution.put("MODERATE", 0L);
+        distribution.put("HIGH", 0L);
+        distribution.put("CRITICAL", 0L);
+        
+        if (riskCounts != null) {
+            for (Object[] row : riskCounts) {
+                String category = (String) row[0];
+                Long count = (Long) row[1];
+                if (category != null && distribution.containsKey(category.toUpperCase())) {
+                    distribution.put(category.toUpperCase(), count);
+                }
+            }
+        }
+
         return ResponseEntity.ok(Map.of("data", Map.of(
-            "riskDistribution", Map.of(
-                "Low Risk", 65,
-                "Moderate Risk", 25,
-                "High Risk", 10
-            ),
+            "riskDistribution", distribution,
             "topRiskFactors", List.of(
                 Map.of("feature", "Age", "importance", 0.18),
                 Map.of("feature", "Cholesterol", "importance", 0.15),

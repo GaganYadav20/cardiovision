@@ -2,6 +2,8 @@
 CardioVision AI - Configuration
 """
 
+from _pytest import outcomes
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,7 +22,7 @@ class Settings(BaseSettings):
     # Comma-separated list of allowed origins for CORS.
     CORS_ORIGINS: str = "http://localhost:3000"
 
-    GROQ_API_KEY: str = ""
+    GROQ_API_KEY: str = model_config.model_dump().get("GROQ_API_KEY")
 
 
 settings = Settings()

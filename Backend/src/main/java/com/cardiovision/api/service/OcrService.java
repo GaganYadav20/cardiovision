@@ -43,8 +43,8 @@ public class OcrService {
         this.dashboardRepository = dashboardRepository;
 
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout((int) Duration.ofSeconds(5).toMillis());
-        factory.setReadTimeout((int) Duration.ofSeconds(60).toMillis());
+        factory.setConnectTimeout((int) Duration.ofSeconds(10).toMillis());
+        factory.setReadTimeout((int) Duration.ofSeconds(300).toMillis());
         this.restTemplate = new RestTemplate(factory);
     }
 
@@ -88,7 +88,7 @@ public class OcrService {
         return null;
     }
 
-    public OcrData saveOcrData(Map<String, Object> data) {
+    public OcrData saveOcrData(Map<String, Object> data, com.cardiovision.api.entity.User user) {
         
         // Strict Backend Validation (sex removed from numeric validation if it's M/F now)
         validateRange(data, "age", 18.0, 120.0);
@@ -149,6 +149,7 @@ public class OcrService {
         ocrData.setDiastolicBp(parseBD(data, "diastolic_bp"));
         ocrData.setGlucose(parseBD(data, "glucose"));
         ocrData.setPhysicalActivity(parseBD(data, "physical_activity"));
+        ocrData.setUser(user);
         ocrData.setPulsePressure(parseBD(data, "pulse_pressure"));
         ocrData.setMap(parseBD(data, "map"));
         ocrData.setRiskFactorCount(parseBD(data, "risk_factor_count"));
@@ -156,13 +157,14 @@ public class OcrService {
         OcrData savedData = ocrDataRepository.save(ocrData);
         
         // Fetch the dashboard record, or create if not exists
-        Dashboard dashboard = dashboardRepository.findFirstByOrderByIdAsc()
+        Dashboard dashboard = dashboardRepository.findByUser(user)
                 .orElseGet(() -> {
                     Dashboard d = new Dashboard();
                     d.setPlan("FREE");
                     d.setReportCount(0);
                     d.setPredictionCount(0);
-                    return d;
+                    d.setUser(user);
+                    return dashboardRepository.save(d);
                 });
         
         // Update report count

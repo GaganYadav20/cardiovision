@@ -44,6 +44,10 @@ public class Dashboard {
     @Column(name = "created_at", updatable = false)
     private ZonedDateTime createdAt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
     public Dashboard() {}
 
     public Long getId() { return id; }
@@ -69,4 +73,7 @@ public class Dashboard {
 
     public ZonedDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(ZonedDateTime createdAt) { this.createdAt = createdAt; }
+
+    public User getUser() { return user; }
+    public void setUser(User user) { this.user = user; }
 }
