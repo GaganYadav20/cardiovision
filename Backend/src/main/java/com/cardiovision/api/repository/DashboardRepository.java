@@ -8,5 +8,5 @@ import java.util.Optional;
 
 @Repository
 public interface DashboardRepository extends JpaRepository<Dashboard, Long> {
-    Optional<Dashboard> findFirstByOrderByIdAsc();
+    Optional<Dashboard> findByUser(com.cardiovision.api.entity.User user);
 }

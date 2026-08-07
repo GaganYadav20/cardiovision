@@ -48,10 +48,11 @@ public class OcrController {
      */
     @PostMapping("/save")
     public ResponseEntity<?> saveOcrData(
-        @RequestBody Map<String, Object> data
+        @RequestBody Map<String, Object> data,
+        @org.springframework.security.core.annotation.AuthenticationPrincipal com.cardiovision.api.entity.User user
     ) {
         try {
-            OcrData saved = ocrService.saveOcrData(data);
+            OcrData saved = ocrService.saveOcrData(data, user);
             return ResponseEntity.ok(saved);
         } catch (Exception e) {
             return ResponseEntity.internalServerError().body(Map.of("error", e.getMessage()));

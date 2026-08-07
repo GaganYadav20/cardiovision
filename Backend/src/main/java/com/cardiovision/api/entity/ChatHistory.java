@@ -21,6 +21,10 @@ public class ChatHistory {
     @Column(name = "timestamp", updatable = false)
     private ZonedDateTime timestamp;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
     public ChatHistory() {}
 
     public Long getId() { return id; }

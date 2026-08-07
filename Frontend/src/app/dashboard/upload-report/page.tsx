@@ -1,33 +1,14 @@
-/**
- * app/dashboard/upload-report/page.tsx
- * -------------------------------------
- * The REPORT UPLOAD page where users can submit their medical data for AI analysis.
- *
- * This page operates in TWO PHASES:
- *
- * 1. File Upload (Phase 1)
- *    - The user drags and drops a medical report (PDF or Image).
- *    - The file is sent to the backend (`/upload/extract`), where an OCR/LLM
- *      pipeline extracts the clinical features (like Age, Cholesterol, etc.).
- *    - The backend returns a JSON object with the extracted values.
- *
- * 2. Review & Edit (Phase 2)
- *    - The UI switches to a form showing the extracted values.
- *    - The user can manually correct any OCR mistakes.
- *    - When they click "Run Prediction", the cleaned data is sent to the AI model
- *      (`/predict`). The user is then redirected to the prediction results page.
- */
 "use client";
 import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useDropzone } from "react-dropzone";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FileText, Image as ImageIcon, X, Loader2, CheckCircle2, AlertCircle, Edit3, Activity, Cpu, Network } from "lucide-react";
+import { Upload, X, Loader2, CheckCircle2, AlertCircle, Edit3 } from "lucide-react";
 import api from "@/services/api";
 
 const FEATURE_LABELS: Record<string, string> = {
   age: "Age",
-  sex: "Sex",
+  sex: "Sex (M/F)",
   chest_pain_type: "Chest Pain Type",
   resting_bp: "Resting BP",
   cholesterol: "Cholesterol",
@@ -45,10 +26,17 @@ const FEATURE_LABELS: Record<string, string> = {
   diastolic_bp: "Diastolic BP",
   glucose: "Glucose",
   physical_activity: "Physical Activity",
+  smoke: "Smoker",
+  alcohol: "Alcohol Consumption",
+  heart_rate: "Heart Rate",
+  rr_interval: "RR Interval (ms)",
+  pr_interval: "PR Interval (ms)",
+  qrs_duration: "QRS Duration (ms)",
+  qt_interval: "QT Interval (ms)",
+  p_axis: "P Wave Axis (deg)",
+  qrs_axis: "QRS Axis (deg)",
+  t_axis: "T Wave Axis (deg)",
   bmi: "BMI (Auto)",
-  pulse_pressure: "Pulse Pressure (Auto)",
-  map: "MAP (Auto)",
-  risk_factor_count: "Risk Factor Count",
 };
 
 const FEATURE_DESCRIPTIONS: Record<string, string> = {
@@ -56,7 +44,7 @@ const FEATURE_DESCRIPTIONS: Record<string, string> = {
   sex: "M = Male, F = Female",
   chest_pain_type: "0 = Typical Angina, 1 = Atypical, 2 = Non-anginal, 3 = Asymptomatic",
   resting_bp: "Resting blood pressure in mmHg (60-250)",
-  cholesterol: "Serum cholesterol in mg/dl (50-600)",
+  cholesterol: "Serum cholesterol in mg/dl (50-600) (Cardio: 1=normal, 2=above, 3=well above)",
   fasting_bs: "1 = if > 120 mg/dl, 0 = otherwise",
   resting_ecg: "0 = Normal, 1 = ST-T wave abnormality, 2 = LV hypertrophy",
   max_hr: "Maximum heart rate achieved (40-220)",
@@ -69,67 +57,64 @@ const FEATURE_DESCRIPTIONS: Record<string, string> = {
   weight: "Weight in kilograms (20-300)",
   systolic_bp: "Systolic blood pressure (60-250)",
   diastolic_bp: "Diastolic blood pressure (40-150)",
-  glucose: "Blood glucose level (40-500)",
+  glucose: "Blood glucose level (40-500) (Cardio: 1=normal, 2=above, 3=well above)",
   physical_activity: "0 = Inactive, 1 = Active",
-  bmi: "Body Mass Index (Auto-calculated: 10-60)",
-  pulse_pressure: "Systolic - Diastolic (Auto-calculated: 10-150)",
-  map: "Mean Arterial Pressure (Auto-calculated: 40-200)",
-  risk_factor_count: "Number of clinical risk factors (0-15)",
+  smoke: "0 = Non-smoker, 1 = Smoker",
+  alcohol: "0 = No, 1 = Yes",
+  heart_rate: "Resting Heart Rate (bpm)",
+  rr_interval: "RR interval (ms)",
+  pr_interval: "PR interval (ms)",
+  qrs_duration: "QRS duration (ms)",
+  qt_interval: "QT interval (ms)",
+  p_axis: "P axis (degrees)",
+  qrs_axis: "QRS axis (degrees)",
+  t_axis: "T axis (degrees)",
+  bmi: "Body Mass Index (Auto-calculated)",
 };
 
-const FEATURE_RANGES: Record<string, [number, number]> = {
-  age: [18, 120],
-  chest_pain_type: [0, 3],
-  resting_bp: [60, 250],
-  cholesterol: [50, 600],
-  fasting_bs: [0, 1],
-  resting_ecg: [0, 2],
-  max_hr: [40, 220],
-  exercise_angina: [0, 1],
-  oldpeak: [-3.0, 7.0],
-  st_slope: [0, 2],
-  num_major_vessels: [0, 4],
-  thal: [0, 3],
-  height: [50, 250],
-  weight: [20, 300],
-  systolic_bp: [60, 250],
-  diastolic_bp: [40, 150],
-  glucose: [40, 500],
-  physical_activity: [0, 1],
-  risk_factor_count: [0, 15]
-};
-
-const XGBOOST_FEATURES = [
-  "age", "height", "weight", "systolic_bp", "diastolic_bp", 
-  "cholesterol", "glucose", "physical_activity", "bmi", "pulse_pressure", 
-  "map", "risk_factor_count"
-];
-
-const RF_FEATURES = [
-  "age", "sex", "chest_pain_type", "resting_bp", "cholesterol", 
-  "fasting_bs", "resting_ecg", "max_hr", "exercise_angina", 
-  "oldpeak", "st_slope", "num_major_vessels", "thal"
+const FUSED_FEATURES = [
+  "age", "sex", "height", "weight", "bmi",
+  "systolic_bp", "diastolic_bp", "resting_bp",
+  "cholesterol", "glucose", "fasting_bs",
+  "smoke", "alcohol", "physical_activity",
+  "chest_pain_type", "resting_ecg", "max_hr", "exercise_angina", 
+  "oldpeak", "st_slope", "num_major_vessels", "thal",
+  "heart_rate", "rr_interval", "pr_interval", "qrs_duration", 
+  "qt_interval", "p_axis", "qrs_axis", "t_axis"
 ];
 
 const DEFAULT_FEATURES: Record<string, any> = {
-  age: null, sex: null, chest_pain_type: null, resting_bp: null, cholesterol: null,
-  fasting_bs: null, resting_ecg: null, max_hr: null, exercise_angina: null,
+  age: null, sex: null, height: null, weight: null, bmi: null,
+  systolic_bp: null, diastolic_bp: null, resting_bp: null,
+  cholesterol: null, glucose: null, fasting_bs: null,
+  smoke: null, alcohol: null, physical_activity: null,
+  chest_pain_type: null, resting_ecg: null, max_hr: null, exercise_angina: null, 
   oldpeak: null, st_slope: null, num_major_vessels: null, thal: null,
-  height: null, weight: null, systolic_bp: null, diastolic_bp: null,
-  glucose: null, physical_activity: null, bmi: null, pulse_pressure: null, map: null, risk_factor_count: 0
+  heart_rate: null, rr_interval: null, pr_interval: null, qrs_duration: null, 
+  qt_interval: null, p_axis: null, qrs_axis: null, t_axis: null
 };
 
-type Step = "upload" | "model" | "features" | "processing" | "done";
+const DUMMY_DATA: Record<string, any> = {
+  age: 55, sex: "M", height: 175, weight: 80, bmi: 26.1,
+  systolic_bp: 130, diastolic_bp: 85, resting_bp: 130,
+  cholesterol: 220, glucose: 1, fasting_bs: 0,
+  smoke: 0, alcohol: 0, physical_activity: 1,
+  chest_pain_type: 1, resting_ecg: 0, max_hr: 145, exercise_angina: 0, 
+  oldpeak: 1.2, st_slope: 1, num_major_vessels: 0, thal: 2,
+  heart_rate: 72, rr_interval: 833, pr_interval: 160, qrs_duration: 90, 
+  qt_interval: 400, p_axis: 60, qrs_axis: 45, t_axis: 40
+};
+
+type Step = "upload" | "features" | "processing" | "done";
 
 export default function UploadReport() {
   const router = useRouter();
-  const [step, setStep] = useState<Step>("model");
+  const [step, setStep] = useState<Step>("upload");
   const [file, setFile] = useState<File | null>(null);
   const [features, setFeatures] = useState<Record<string, any>>(DEFAULT_FEATURES);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [predictionResult, setPredictionResult] = useState<any>(null);
-  const [selectedModel, setSelectedModel] = useState<"xgboost" | "random_forest_model" | null>(null);
   const [loadingOcr, setLoadingOcr] = useState(false);
   const [ocrConfidence, setOcrConfidence] = useState<number | null>(null);
   const [ocrWarnings, setOcrWarnings] = useState<string[]>([]);
@@ -137,29 +122,18 @@ export default function UploadReport() {
 
   // Auto-compute composite fields when base fields change
   useEffect(() => {
-    if (selectedModel === "xgboost") {
-      const h = features.height;
-      const w = features.weight;
-      const s = features.systolic_bp;
-      const d = features.diastolic_bp;
-      
-      let bmi = features.bmi;
-      if (h && w && h > 0) {
-        bmi = parseFloat((w / Math.pow(h / 100, 2)).toFixed(1));
-      }
-      
-      let pp = features.pulse_pressure;
-      let map = features.map;
-      if (s && d) {
-        pp = s - d;
-        map = parseFloat((d + (1/3) * pp).toFixed(1));
-      }
-      
-      if (bmi !== features.bmi || pp !== features.pulse_pressure || map !== features.map) {
-        setFeatures(prev => ({ ...prev, bmi, pulse_pressure: pp, map }));
-      }
+    const h = features.height;
+    const w = features.weight;
+    
+    let bmi = features.bmi;
+    if (h && w && h > 0) {
+      bmi = parseFloat((w / Math.pow(h / 100, 2)).toFixed(1));
     }
-  }, [features.height, features.weight, features.systolic_bp, features.diastolic_bp, selectedModel]);
+    
+    if (bmi !== features.bmi) {
+      setFeatures(prev => ({ ...prev, bmi }));
+    }
+  }, [features.height, features.weight]);
 
   const onDrop = useCallback(async (accepted: File[]) => {
     if (accepted.length > 0) {
@@ -196,54 +170,64 @@ export default function UploadReport() {
     multiple: false,
   });
 
-  const handleModelSelect = (model: string) => {
-    if (model === "neural_network") {
-      setPopup("Planned Update in Near Future");
-      return;
-    }
-    setSelectedModel(model as "xgboost" | "random_forest_model");
-    setStep("upload");
-  };
-
   const handleSendDetailsAndPredict = async () => {
     setError("");
     setLoading(true);
 
-    const requiredKeys = selectedModel === "xgboost" ? XGBOOST_FEATURES : RF_FEATURES;
-
-    // Validate ranges
-    for (const key of requiredKeys) {
-      if (key === "sex") continue; // Handled separately
-      if (FEATURE_RANGES[key]) {
-        const val = features[key];
-        const [min, max] = FEATURE_RANGES[key];
-        if (val < min || val > max) {
-          setError(`Value for ${FEATURE_LABELS[key]} must be between ${min} and ${max}. Please add it properly within range and allowed values.`);
-          setLoading(false);
-          return;
-        }
+    // Map features to PatientPayload format for fused model
+    const sexValue = features.sex === "M" ? "Male" : features.sex === "F" ? "Female" : null;
+    const genderNum = features.sex === "M" ? 1 : features.sex === "F" ? 2 : null;
+    const ecgSexNum = features.sex === "M" ? 1 : features.sex === "F" ? 0 : null;
+    
+    const payload = {
+      uci: {
+        age: features.age,
+        sex: sexValue,
+        chest_pain_type: features.chest_pain_type?.toString(),
+        trestbps: features.resting_bp,
+        chol: features.cholesterol,
+        fbs: features.fasting_bs,
+        restecg: features.resting_ecg?.toString(),
+        thalch: features.max_hr,
+        exang: features.exercise_angina,
+        oldpeak: features.oldpeak,
+        slope: features.st_slope?.toString(),
+        ca: features.num_major_vessels,
+        thal: features.thal?.toString()
+      },
+      cardio: {
+        age: features.age,
+        gender: genderNum,
+        height: features.height,
+        weight: features.weight,
+        systolic_bp: features.systolic_bp,
+        diastolic_bp: features.diastolic_bp,
+        cholesterol: features.cholesterol,
+        glucose: features.glucose,
+        smoke: features.smoke,
+        alcohol: features.alcohol,
+        physical_activity: features.physical_activity
+      },
+      ecg: {
+        heart_rate: features.heart_rate,
+        rr_interval: features.rr_interval,
+        pr_interval: features.pr_interval,
+        qrs_duration: features.qrs_duration,
+        qt_interval: features.qt_interval,
+        p_axis: features.p_axis,
+        qrs_axis: features.qrs_axis,
+        t_axis: features.t_axis,
+        age: features.age,
+        sex: ecgSexNum,
+        height: features.height,
+        weight: features.weight,
+        bmi: features.bmi
       }
-    }
-    
-    // Create mutually exclusive payload
-    const payload: Record<string, any> = {};
-    
-    // Set required keys, ensure others are null
-    for (const key of Object.keys(DEFAULT_FEATURES)) {
-      payload[key] = requiredKeys.includes(key) ? features[key] : null;
-    }
+    };
     
     try {
-      // 1. Save validated OCR data to DB
-      await api.post("/ocr/save", payload);
-      
-      // 2. Run prediction via Spring Boot backend which internally calls AI Service
       setStep("processing");
-      const predictRes = await api.post("/predictions/predict", {
-        model_name: selectedModel,
-        features: payload
-      });
-      
+      const predictRes = await api.post("/predictions/predict", payload);
       setPredictionResult(predictRes.data.data);
       setStep("done");
     } catch (err: any) {
@@ -262,34 +246,64 @@ export default function UploadReport() {
     }
   };
 
-  const isFormValid = () => {
-    if (!selectedModel) return false;
-    const requiredKeys = selectedModel === "xgboost" ? XGBOOST_FEATURES : RF_FEATURES;
-    return requiredKeys.every(key => {
-      if (key === "sex") return features[key] !== null && features[key] !== undefined && features[key] !== "";
-      return features[key] !== null && features[key] !== undefined && !isNaN(features[key] as number);
-    });
+  const fillDummyData = () => {
+    // Generate random values within sensible ranges
+    const randomData: Record<string, any> = {
+      age: Math.floor(Math.random() * (80 - 20) + 20),
+      sex: Math.random() > 0.5 ? "M" : "F",
+      height: Math.floor(Math.random() * (190 - 150) + 150),
+      weight: Math.floor(Math.random() * (120 - 50) + 50),
+      bmi: 0, // will be auto-calculated
+      systolic_bp: Math.floor(Math.random() * (180 - 90) + 90),
+      diastolic_bp: Math.floor(Math.random() * (120 - 60) + 60),
+      resting_bp: Math.floor(Math.random() * (200 - 90) + 90),
+      cholesterol: Math.floor(Math.random() * (400 - 100) + 100),
+      glucose: Math.floor(Math.random() * 3) + 1,
+      fasting_bs: Math.random() > 0.5 ? 1 : 0,
+      smoke: Math.random() > 0.5 ? 1 : 0,
+      alcohol: Math.random() > 0.5 ? 1 : 0,
+      physical_activity: Math.random() > 0.5 ? 1 : 0,
+      chest_pain_type: Math.floor(Math.random() * 4),
+      resting_ecg: Math.floor(Math.random() * 3),
+      max_hr: Math.floor(Math.random() * (200 - 60) + 60),
+      exercise_angina: Math.random() > 0.5 ? 1 : 0,
+      oldpeak: parseFloat((Math.random() * 6.0).toFixed(1)),
+      st_slope: Math.floor(Math.random() * 3),
+      num_major_vessels: Math.floor(Math.random() * 4),
+      thal: Math.floor(Math.random() * 3),
+      heart_rate: Math.floor(Math.random() * (180 - 40) + 40),
+      rr_interval: Math.floor(Math.random() * (1200 - 300) + 300),
+      pr_interval: Math.floor(Math.random() * (250 - 100) + 100),
+      qrs_duration: Math.floor(Math.random() * (120 - 60) + 60),
+      qt_interval: Math.floor(Math.random() * (450 - 300) + 300),
+      p_axis: Math.floor(Math.random() * 180 - 90),
+      qrs_axis: Math.floor(Math.random() * 180 - 90),
+      t_axis: Math.floor(Math.random() * 180 - 90),
+    };
+    
+    setFeatures(randomData);
+    setStep("features");
   };
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-20">
       <div>
         <h1 className="text-2xl font-bold text-ink">Analyze Report & Predict</h1>
-        <p className="text-ink-mute text-sm mt-1">Upload a medical report, select an AI model, and get your cardiac risk assessment.</p>
+        <p className="text-ink-mute text-sm mt-1">Upload a medical report and get your fused cardiac risk assessment.</p>
       </div>
 
       {/* Progress Steps */}
       <div className="flex items-center gap-2 sm:gap-4 flex-wrap">
-        {(["Model", "Upload", "Features", "Result"] as const).map((s, i) => {
-          const stepNames = ["model", "upload", "features", "done"];
-          const isActive = stepNames.indexOf(step) >= i;
+        {(["Upload", "Features", "Result"] as const).map((s, i) => {
+          const stepNames = ["upload", "features", "done"];
+          const isActive = stepNames.indexOf(step) >= i || step === "processing";
           return (
             <div key={s} className="flex items-center gap-2">
               <div className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium ${
                 isActive ? "bg-primary text-on-primary" : "bg-surface text-ink-mute"
               }`}>{i + 1}</div>
               <span className={`text-sm ${isActive ? "text-ink" : "text-ink-mute"} hidden sm:block`}>{s}</span>
-              {i < 3 && <div className="w-8 h-px bg-gray-700 hidden sm:block" />}
+              {i < 2 && <div className="w-8 h-px bg-gray-700 hidden sm:block" />}
             </div>
           );
         })}
@@ -314,13 +328,13 @@ export default function UploadReport() {
               Browse Files
             </button>
           </div>
-          <div className="text-center mt-6">
+          <div className="text-center mt-6 flex flex-col sm:flex-row justify-center gap-4">
             <button onClick={() => setStep("features")} className="text-sm text-primary-400 hover:text-primary-300">
               Skip upload → Enter features manually
             </button>
-          </div>
-          <div className="flex justify-between mt-4">
-             <button onClick={() => setStep("model")} className="text-ink-mute hover:text-ink px-4 py-2">← Back</button>
+            <button onClick={fillDummyData} className="text-sm text-amber-400 hover:text-amber-300">
+              Fill Dummy Data for Testing
+            </button>
           </div>
           {loadingOcr && (
             <div className="absolute inset-0 z-10 glass-card bg-black/60 flex flex-col items-center justify-center p-6 backdrop-blur-sm">
@@ -332,56 +346,26 @@ export default function UploadReport() {
         </motion.div>
       )}
 
-      {/* Step 2: Model Selection */}
-      {step === "model" && (
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="space-y-6">
-          <div className="grid md:grid-cols-3 gap-6">
-            <div onClick={() => handleModelSelect("random_forest_model")} className="glass-card p-6 cursor-pointer hover:border-teal-500/50 hover:bg-surface-2 transition-all group">
-              <Activity className="w-10 h-10 text-teal-400 mb-4 group-hover:scale-110 transition-transform" />
-              <h3 className="text-lg font-bold text-ink mb-2">Random Forest</h3>
-              <p className="text-sm text-ink-mute">Uses 13 standard clinical features (ECG, CP type, etc.) for robust baseline prediction.</p>
-            </div>
-            <div onClick={() => handleModelSelect("xgboost")} className="glass-card p-6 cursor-pointer hover:border-indigo-500/50 hover:bg-surface-2 transition-all group">
-              <Cpu className="w-10 h-10 text-indigo-400 mb-4 group-hover:scale-110 transition-transform" />
-              <h3 className="text-lg font-bold text-ink mb-2">XGBoost</h3>
-              <p className="text-sm text-ink-mute">Advanced model using physical vitals (BMI, Pulse Pressure, MAP) for higher precision.</p>
-            </div>
-            <div onClick={() => handleModelSelect("neural_network")} className="glass-card p-6 cursor-pointer opacity-70 hover:opacity-100 hover:border-purple-500/50 transition-all group relative overflow-hidden">
-              <div className="absolute top-0 right-0 bg-purple-500 text-ink text-[10px] font-bold px-2 py-1 rounded-bl-lg">SOON</div>
-              <Network className="w-10 h-10 text-purple-400 mb-4 group-hover:scale-110 transition-transform" />
-              <h3 className="text-lg font-bold text-ink mb-2">Neural Network</h3>
-              <p className="text-sm text-ink-mute">Deep learning model for complex pattern recognition.</p>
-            </div>
-          </div>
-        </motion.div>
-      )}
-
-      {/* Step 3: Features */}
-      {step === "features" && selectedModel && (
+      {/* Step 2: Features */}
+      {step === "features" && (
         <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} className="space-y-6">
-          <div className="flex justify-between items-center bg-surface-2 p-4 rounded-xl border border-hairline">
-            <div>
-              <p className="text-sm text-ink-mute">Selected Model</p>
-              <p className="font-bold text-ink text-lg">
-                {selectedModel === "xgboost" ? "XGBoost" : "Random Forest"}
-              </p>
-            </div>
-            <button onClick={() => setStep("model")} className="text-sm text-primary-400 hover:text-primary-300">Change Model</button>
-          </div>
-
           <div className="glass-card p-5 border border-primary-500/20">
-            <div className="flex items-center gap-2 mb-6">
-              <Edit3 className="w-5 h-5 text-primary-400" />
-              <h3 className="text-lg font-semibold text-ink">Required Clinical Features</h3>
+            <div className="flex items-center justify-between mb-6">
+              <div className="flex items-center gap-2">
+                <Edit3 className="w-5 h-5 text-primary-400" />
+                <h3 className="text-lg font-semibold text-ink">Clinical Features</h3>
+              </div>
+              <button onClick={fillDummyData} className="text-sm px-3 py-1.5 rounded-lg bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 transition-colors border border-amber-500/20">
+                Fill Dummy Data
+              </button>
             </div>
             
-            <div className="grid md:grid-cols-2 gap-6">
-              {(selectedModel === "xgboost" ? XGBOOST_FEATURES : RF_FEATURES).map((key) => {
-                const isAuto = ["bmi", "pulse_pressure", "map"].includes(key);
+            <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {FUSED_FEATURES.map((key) => {
+                const isAuto = ["bmi"].includes(key);
                 return (
                   <div key={key} className={`space-y-1.5 ${isAuto ? "opacity-80" : ""}`}>
                     <label htmlFor={key} className="block text-sm font-medium text-ink">{FEATURE_LABELS[key]}</label>
-                    <p className="text-xs text-ink-mute mb-2">{FEATURE_DESCRIPTIONS[key]}</p>
                     {key === "sex" ? (
                       <select
                         id={key}
@@ -423,29 +407,24 @@ export default function UploadReport() {
 
           <button
             onClick={handleSendDetailsAndPredict}
-            disabled={loading || !isFormValid()}
+            disabled={loading}
             className="w-full flex items-center justify-center gap-2 py-4 rounded-xl button-primary font-bold text-lg hover:opacity-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-primary/25"
           >
-            {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : "Send Details"}
+            {loading ? <Loader2 className="w-6 h-6 animate-spin" /> : "Run Prediction"}
           </button>
-          {!isFormValid() && (
-            <p className="text-amber-400 text-xs text-center mt-2 font-medium">
-              ⚠️ Please fill all required clinical features for the {selectedModel === "xgboost" ? "XGBoost" : "Random Forest"} model in the valid ranges.
-            </p>
-          )}
         </motion.div>
       )}
 
-      {/* Step 4: Processing */}
+      {/* Step 3: Processing */}
       {step === "processing" && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="glass-card p-12 text-center border border-primary-500/30">
           <Loader2 className="w-16 h-16 text-primary-400 mx-auto mb-6 animate-spin" />
           <h3 className="text-2xl font-bold text-ink mb-2">Analyzing Cardiac Risk...</h3>
-          <p className="text-primary-200">Running data through {selectedModel === "xgboost" ? "XGBoost" : "Random Forest"} AI model.</p>
+          <p className="text-primary-200">Running data through Fused Prediction Models.</p>
         </motion.div>
       )}
 
-      {/* Step 5: Done */}
+      {/* Step 4: Done */}
       {step === "done" && predictionResult && (
         <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="space-y-6">
           <div className="glass-card p-10 text-center relative overflow-hidden border border-hairline-strong">

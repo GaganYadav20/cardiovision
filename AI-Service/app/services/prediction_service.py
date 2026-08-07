@@ -203,6 +203,34 @@ class CVDPredictor:
 
         elapsed_ms = int((time.time() - start) * 1000)
 
+        # Additional raw fields to match notebook format exactly
+        uci_presence_probability = None
+        uci_presence_label = None
+        if uci_result:
+            uci_presence_probability = uci_result.presence_prob
+            uci_presence_label = "present" if uci_result.presence_prob >= 0.5 else "absent"
+            
+        cardio_probability = None
+        cardio_label = None
+        if cardio_result:
+            cardio_probability = cardio_result.risk_prob
+            cardio_label = "present" if cardio_result.risk_prob >= 0.5 else "absent"
+            
+        ecg_probability = None
+        ecg_label = None
+        if ecg_result:
+            ecg_probability = ecg_result.risk_prob
+            ecg_label = "present" if ecg_result.risk_prob >= 0.5 else "absent"
+            
+        # Compute chronological age from whatever payload had it
+        chronological_age = None
+        if payload.uci and payload.uci.age is not None:
+            chronological_age = int(payload.uci.age)
+        elif payload.cardio and payload.cardio.age is not None:
+            chronological_age = int(payload.cardio.age)
+        elif payload.ecg and payload.ecg.age is not None:
+            chronological_age = int(payload.ecg.age)
+
         return FusedPredictionResponse(
             fused_risk_score=fused,
             fused_risk_category=category,
@@ -212,6 +240,13 @@ class CVDPredictor:
             uci_result=uci_result,
             cardio_result=cardio_result,
             ecg_result=ecg_result,
+            uci_presence_probability=uci_presence_probability,
+            uci_presence_label=uci_presence_label,
+            cardio_probability=cardio_probability,
+            cardio_label=cardio_label,
+            ecg_probability=ecg_probability,
+            ecg_label=ecg_label,
+            chronological_age=chronological_age
         )
 
 

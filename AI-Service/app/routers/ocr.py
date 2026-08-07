@@ -105,7 +105,7 @@ async def extract_from_report(file: UploadFile = File(...)):
 
         if raw_text and len(raw_text) > 10:
             try:
-                llm = ChatOllama(model="llama3.2", temperature=0)
+                llm = ChatOllama(model="llama3.2", temperature=0, format="json")
                 prompt = ChatPromptTemplate.from_messages([
                     ("system", "Extract these clinical features from the medical text. Output ONLY valid JSON, nothing else. If a feature is not mentioned, use null.\nFeatures expected:\n1. age (integer)\n2. sex (0=female, 1=male)\n3. chest_pain_type (0=typical angina, 1=atypical, 2=non-anginal, 3=asymptomatic)\n4. resting_bp (integer, mmHg)\n5. cholesterol (integer, mg/dL)\n6. fasting_bs (1 if fasting blood sugar > 120 mg/dl, 0 otherwise)\n7. resting_ecg (0=normal, 1=ST-T wave abnormality, 2=left ventricular hypertrophy)\n8. max_hr (integer, max heart rate achieved)\n9. exercise_angina (1=yes, 0=no)\n10. oldpeak (float, ST depression)\n11. st_slope (0=upsloping, 1=flat, 2=downsloping)\n12. num_major_vessels (integer 0-4)\n13. thal (0=normal, 1=fixed defect, 2=reversable defect)\n14. bmi (float)\n15. height (float, in cm)\n16. weight (float, in kg)"),
                     ("user", "Report text:\n{text}")
@@ -174,23 +174,115 @@ async def extract_from_report(file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail=f"OCR processing failed: {str(e)}")
 
 
+# def _extract_text_from_image(image_bytes: bytes) -> str:
+#     """Extract text from image dynamically using Groq Vision, EasyOCR (GPU), Tesseract, or EasyOCR (CPU)."""
+#     try:
+#         from app.config import settings
+        
+#         # 1. Groq Vision
+#         if settings.GROQ_API_KEY:
+#             try:
+#                 import base64
+#                 from langchain_groq import ChatGroq
+#                 from langchain_core.messages import HumanMessage
+#                 import logging
+                
+#                 logger = logging.getLogger(__name__)
+                
+#                 llm = ChatGroq(model="llama-3.2-11b-vision-preview", temperature=0)
+#                 base64_image = base64.b64encode(image_bytes).decode('utf-8')
+#                 message = HumanMessage(
+#                     content=[
+#                         {"type": "text", "text": "Extract all clinical text from this medical report. Return ONLY the raw transcribed text. Do not summarize or format."},
+#                         {
+#                             "type": "image_url",
+#                             "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"},
+#                         },
+#                     ]
+#                 )
+#                 response = llm.invoke([message])
+#                 if response.content and len(response.content) > 10:
+#                     return response.content
+#                 else:
+#                     logger.warning("Groq Vision returned empty result. Falling back.")
+#             except Exception as groq_e:
+#                 import logging
+#                 logging.getLogger(__name__).warning(f"Groq Vision failed: {groq_e}. Falling back to local OCR.")
+                
+#         import torch
+#         import shutil
+#         import os
+        
+#         # Check for GPU
+#         has_gpu = torch.cuda.is_available()
+        
+#         # Check for Tesseract in PATH or default Windows installation path
+#         tesseract_path = shutil.which("tesseract") or shutil.which("tesseract.exe")
+#         if not tesseract_path and os.path.exists(r"C:\Program Files\Tesseract-OCR\tesseract.exe"):
+#             tesseract_path = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+            
+#         has_tesseract = tesseract_path is not None
+
+#         if has_gpu:
+#             # 2. EasyOCR (GPU)
+#             import easyocr
+#             import numpy as np
+#             from PIL import Image
+#             import io
+            
+#             image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+#             img_array = np.array(image)
+#             reader = easyocr.Reader(['en'], gpu=True)
+#             result = reader.readtext(img_array, detail=0)
+#             return " ".join(result)
+            
+#         elif has_tesseract:
+#             # 3. Tesseract (CPU)
+#             import pytesseract
+#             from PIL import Image
+#             import io
+            
+#             if tesseract_path:
+#                 pytesseract.pytesseract.tesseract_cmd = tesseract_path
+                
+#             image = Image.open(io.BytesIO(image_bytes))
+#             text = pytesseract.image_to_string(image)
+#             return text
+            
+#         else:
+#             # 4. EasyOCR (CPU Fallback)
+#             import easyocr
+#             import numpy as np
+#             from PIL import Image
+#             import io
+            
+#             image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+#             img_array = np.array(image)
+#             reader = easyocr.Reader(['en'], gpu=False)
+#             result = reader.readtext(img_array, detail=0)
+#             return " ".join(result)
+            
+#     except Exception as e:
+#         return f"OCR Engine error: {str(e)}"
+
+
 def _extract_text_from_image(image_bytes: bytes) -> str:
-    """Extract text from image dynamically using Groq Vision, EasyOCR (GPU), Tesseract, or EasyOCR (CPU)."""
+    """Extract text from image dynamically using Groq Vision or Local GLM-OCR via Ollama."""
     try:
         from app.config import settings
+        import base64
+        import logging
         
-        # 1. Groq Vision
+        logger = logging.getLogger(__name__)
+        base64_image = base64.b64encode(image_bytes).decode('utf-8')
+        
+        # 1. Groq Vision (Primary)
         if settings.GROQ_API_KEY:
             try:
-                import base64
                 from langchain_groq import ChatGroq
                 from langchain_core.messages import HumanMessage
-                import logging
-                
-                logger = logging.getLogger(__name__)
                 
                 llm = ChatGroq(model="llama-3.2-11b-vision-preview", temperature=0)
-                base64_image = base64.b64encode(image_bytes).decode('utf-8')
                 message = HumanMessage(
                     content=[
                         {"type": "text", "text": "Extract all clinical text from this medical report. Return ONLY the raw transcribed text. Do not summarize or format."},
@@ -204,67 +296,38 @@ def _extract_text_from_image(image_bytes: bytes) -> str:
                 if response.content and len(response.content) > 10:
                     return response.content
                 else:
-                    logger.warning("Groq Vision returned empty result. Falling back.")
+                    logger.warning("Groq Vision returned empty result. Falling back to local OCR.")
             except Exception as groq_e:
-                import logging
-                logging.getLogger(__name__).warning(f"Groq Vision failed: {groq_e}. Falling back to local OCR.")
+                logger.warning(f"Groq Vision failed: {groq_e}. Falling back to local OCR.")
                 
-        import torch
-        import shutil
-        import os
+        # 2. Local Fallback: GLM-OCR via Ollama
+        from langchain_ollama import ChatOllama
+        from langchain_core.messages import HumanMessage
         
-        # Check for GPU
-        has_gpu = torch.cuda.is_available()
+        # Leverages Ollama's direct Hugging Face model pull (Requires Ollama v0.3.0+)
+        llm = ChatOllama(
+            base_url="http://127.0.0.1:11434",
+            model="hf.co/ggml-org/GLM-OCR-GGUF:Q8_0", 
+            temperature=0
+        )
         
-        # Check for Tesseract in PATH or default Windows installation path
-        tesseract_path = shutil.which("tesseract") or shutil.which("tesseract.exe")
-        if not tesseract_path and os.path.exists(r"C:\Program Files\Tesseract-OCR\tesseract.exe"):
-            tesseract_path = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
-            
-        has_tesseract = tesseract_path is not None
-
-        if has_gpu:
-            # 2. EasyOCR (GPU)
-            import easyocr
-            import numpy as np
-            from PIL import Image
-            import io
-            
-            image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-            img_array = np.array(image)
-            reader = easyocr.Reader(['en'], gpu=True)
-            result = reader.readtext(img_array, detail=0)
-            return " ".join(result)
-            
-        elif has_tesseract:
-            # 3. Tesseract (CPU)
-            import pytesseract
-            from PIL import Image
-            import io
-            
-            if tesseract_path:
-                pytesseract.pytesseract.tesseract_cmd = tesseract_path
-                
-            image = Image.open(io.BytesIO(image_bytes))
-            text = pytesseract.image_to_string(image)
-            return text
-            
-        else:
-            # 4. EasyOCR (CPU Fallback)
-            import easyocr
-            import numpy as np
-            from PIL import Image
-            import io
-            
-            image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-            img_array = np.array(image)
-            reader = easyocr.Reader(['en'], gpu=False)
-            result = reader.readtext(img_array, detail=0)
-            return " ".join(result)
-            
+        message = HumanMessage(
+            content=[
+                {"type": "text", "text": "Extract all text from this image. Return ONLY the transcribed text. Do not summarize."},
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"},
+                },
+            ]
+        )
+        
+        logger.info("Executing local OCR extraction using GLM-OCR-GGUF...")
+        response = llm.invoke([message])
+        
+        return response.content.strip()
+        
     except Exception as e:
         return f"OCR Engine error: {str(e)}"
-
 
 def _extract_text_from_pdf(pdf_bytes: bytes) -> str:
     """Extract text from PDF by converting to image first."""
@@ -278,7 +341,7 @@ def _extract_text_from_pdf(pdf_bytes: bytes) -> str:
                 break
             # Render page to an image (scale by 2 for better OCR quality)
             pix = page.get_pixmap(matrix=fitz.Matrix(2, 2))
-            img_bytes = pix.tobytes("png")
+            img_bytes = pix.tobytes("jpeg")
             text = _extract_text_from_image(img_bytes)
             texts.append(text)
         

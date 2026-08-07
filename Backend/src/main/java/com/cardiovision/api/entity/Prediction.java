@@ -35,6 +35,10 @@ public class Prediction {
     @Column(updatable = false)
     private ZonedDateTime createdAt;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
     public Prediction() {}
 
     public Long getId() { return id; }
@@ -58,4 +62,7 @@ public class Prediction {
     public void setActions(String actions) { this.actions = actions; }
     public ZonedDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(ZonedDateTime createdAt) { this.createdAt = createdAt; }
+
+    public User getUser() { return user; }
+    public void setUser(User user) { this.user = user; }
 }

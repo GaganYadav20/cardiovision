@@ -45,6 +45,24 @@ spring:
       max-file-size: 50MB
       max-request-size: 50MB
 
+  # ── Mail Config ──
+  mail:
+    host: ${MAIL_HOST:smtp.example.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:user@example.com}
+    password: ${MAIL_PASSWORD:password}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:defaultSecretKeyWhichShouldBeVeryLongAndSecureForHS512AlgorithmYesItNeedsToBeLonger}
+    expiration: 86400000
+
 # ── AI Service ──
 ai:
   service:

@@ -127,6 +127,15 @@ class FusedPredictionResponse(BaseModel):
     cardio_result: Optional[CardioResult] = None
     ecg_result:    Optional[ECGResult]    = None
 
+    # Fields specifically requested to match notebook output
+    uci_presence_probability: Optional[float] = None
+    uci_presence_label: Optional[str] = None
+    cardio_probability: Optional[float] = None
+    cardio_label: Optional[str] = None
+    ecg_probability: Optional[float] = None
+    ecg_label: Optional[str] = None
+    chronological_age: Optional[int] = None
+
 
 # ─────────────────────────────────────────────────────────────
 # Unchanged supporting schemas (OCR, Explain, Health, ModelInfo)

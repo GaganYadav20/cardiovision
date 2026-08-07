@@ -10,3 +10,17 @@ export const apiClient = axios.create({
 export const aiClient = axios.create({
   baseURL: AI_URL,
 });
+
+const interceptor = (config: any) => {
+  if (typeof window !== "undefined") {
+    const token = localStorage.getItem("token");
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  }
+  return config;
+};
+
+apiClient.interceptors.request.use(interceptor);
+aiClient.interceptors.request.use(interceptor);
+

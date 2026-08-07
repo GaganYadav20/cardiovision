@@ -27,7 +27,9 @@ export function ThemeToggle() {
   // `mounted` starts as false during server rendering.
   // It becomes true after the component loads in the browser.
   const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   // Show an invisible placeholder while the theme hasn't loaded yet.
   // This prevents a flash where the wrong icon appears briefly.

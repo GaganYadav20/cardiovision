@@ -20,6 +20,18 @@ const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
+const interceptor = (config: any) => {
+  if (typeof window !== "undefined") {
+    const token = localStorage.getItem("token");
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+  }
+  return config;
+};
+
+api.interceptors.request.use(interceptor);
+
 export default api;
 
 // ── AI Service client (Python FastAPI microservice) ────────────────────────────
@@ -29,3 +41,5 @@ export const aiApi = axios.create({
   baseURL: process.env.NEXT_PUBLIC_AI_URL || "/ai",
   headers: { "Content-Type": "application/json" },
 });
+
+aiApi.interceptors.request.use(interceptor);
